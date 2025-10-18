@@ -1,0 +1,23 @@
+.links{
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 10px 0;
+}
+.links a i{
+    color: grey
+}
+.links a{
+    border: 1px solid grey;
+    padding: 5px 8px;
+    border-radius: 50%;
+}
+.links a:hover{
+    background-color: grey;
+    transition: 0.3s;
+    
+}
+.links a:hover i{
+    color: white;
+    transition: 0.3s;
+}
