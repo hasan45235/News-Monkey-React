@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const API_KEY = process.env.NEWS_API_KEY;
+const API_KEY = process.env.REACT_APP_API_KEY;
 const PAGE_SIZE = 20;
 
 // Drop articles NewsAPI has removed or that have no usable title/link.
