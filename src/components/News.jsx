@@ -1,236 +1,122 @@
-import React, { useState, useEffect } from "react";
-import NewsItem from "./NewsItem";
-import Loading from "./Loading.jsx";
-import InfiniteScroll from "react-infinite-scroll-component";
+import React, { useMemo, useState } from "react";
+import NewsCard, { CardSkeleton } from "./NewsCard";
+import StateMessage from "./StateMessage";
+import { Refresh, Search } from "./Icons";
+import useNews from "../hooks/useNews";
+import useInView from "../hooks/useInView";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { getCategory } from "../lib/categories";
+import { todayLong } from "../lib/format";
 
-const News = (props) => {
-  const [articles, setArticles] = useState([]);
-  const [page, setPage] = useState(1);
-  const pageSize = 20;
-  const [totalResult, setTotalResult] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [loader, setLoader] = useState(true);
+export default function News({ category }) {
+  const meta = getCategory(category);
+  const { articles, status, error, loadingMore, hasMore, loadMore, retry } = useNews(category);
+  const [query, setQuery] = useState("");
 
-  const capital = (string) => {
-    return string.charAt(0).toUpperCase() + string.slice(1);
-  };
+  useDocumentTitle(meta?.label);
 
-  const categoryTitles = {
-    general: "Top Headlines",
-    business: "Business",
-    health: "Health",
-    sports: "Sports",
-    technology: "Technology",
-    science: "Science",
-    entertainment: "Entertainment",
-  };
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      q
+        ? articles.filter(
+            (a) =>
+              a.title?.toLowerCase().includes(q) ||
+              a.description?.toLowerCase().includes(q) ||
+              a.source?.name?.toLowerCase().includes(q)
+          )
+        : articles,
+    [articles, q]
+  );
 
-  const categoryIcons = {
-    general: "fa-globe",
-    business: "fa-briefcase",
-    health: "fa-heart-pulse",
-    sports: "fa-futbol",
-    technology: "fa-microchip",
-    science: "fa-flask",
-    entertainment: "fa-film",
-  };
+  const sentinel = useInView(loadMore, {
+    enabled: status === "ready" && hasMore,
+    watch: articles.length,
+  });
 
-  const categoryColors = {
-    general: "#10b981",
-    business: "#f59e0b",
-    health: "#f43f5e",
-    sports: "#8b5cf6",
-    technology: "#06b6d4",
-    science: "#f97316",
-    entertainment: "#ec4899",
-  };
-
-  document.title = `${capital(props.category)} Headlines — News Monkey`;
-
-  const update = async () => {
-    props.setProgress(10);
-    setLoading(true);
-    let url = `https://newsapi.org/v2/top-headlines?country=us&category=${props.category}&apiKey=${props.apiKey}&page=${page}&pageSize=${pageSize}`;
-    props.setProgress(30);
-    let data = await fetch(url);
-    props.setProgress(60);
-    let updatedData = await data.json();
-    setArticles(updatedData.articles);
-    setTotalResult(updatedData.totalResults);
-    setLoading(false);
-    props.setProgress(100);
-    setPage(page + 1);
-  };
-
-  useEffect(() => {
-    update();
-    // eslint-disable-next-line
-  }, []);
-
-  const fetchMoreData = async () => {
-    let url = `https://newsapi.org/v2/top-headlines?country=us&category=${props.category}&apiKey=${props.apiKey}&page=${page}&pageSize=${pageSize}`;
-    setLoading(true);
-    let data = await fetch(url);
-    let updatedData = await data.json();
-
-    setArticles(articles.concat(updatedData.articles));
-    setTotalResult(updatedData.totalResults);
-    setLoading(false);
-    setPage(page + 1);
-    setLoader(updatedData?.articles?.length === 0 ? false : true);
-  };
-
-  const catColor = categoryColors[props.category] || "#10b981";
-  const catIcon = categoryIcons[props.category] || "fa-globe";
+  const [lead, ...rest] = visible;
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "linear-gradient(180deg, #0a1628 0%, #0d1f17 100%)",
-        paddingTop: 90,
-        paddingBottom: 60,
-      }}
-    >
-      <div style={{ maxWidth: 1300, margin: "0 auto", padding: "0 24px" }}>
-        {/* Page Header */}
-        <div style={{ textAlign: "center", marginBottom: 48 }}>
-          {/* Category Badge */}
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "8px 20px",
-              borderRadius: 50,
-              background: `${catColor}18`,
-              border: `1px solid ${catColor}30`,
-              marginBottom: 10,
-            }}
-          >
-            <i
-              className={`fa-solid ${catIcon}`}
-              style={{ color: catColor, fontSize: "0.95rem" }}
-            />
-            <span
-              style={{
-                color: catColor,
-                fontWeight: 600,
-                fontSize: "0.8rem",
-                letterSpacing: 1.5,
-                textTransform: "uppercase",
-              }}
-            >
-              {categoryTitles[props.category] || capital(props.category)}
-            </span>
-          </div>
+    <main id="main" className="container page">
+      <header className="page-head">
+        <p className="eyebrow">{todayLong()}</p>
+        <h1 className="page-title">{meta?.label}</h1>
+        <p className="page-sub">{meta?.blurb}</p>
 
-          {/* Main Heading */}
-          <h1
-            style={{
-              fontSize: "clamp(1.8rem, 4vw, 2.8rem)",
-              fontWeight: 800,
-              lineHeight: 1.2,
-              margin: "8px 0 8px",
-              background: "linear-gradient(135deg, #e2e8f0 0%, #6ee7b7 50%, #34d399 100%)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              backgroundClip: "text",
-            }}
-          >
-            Top {capital(props.category)} Headlines
-          </h1>
+        <label className="filter">
+          <Search width={18} height={18} />
+          <span className="sr-only">Filter loaded stories</span>
+          <input
+            type="search"
+            placeholder="Filter stories by keyword or source"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            disabled={status !== "ready"}
+          />
+        </label>
+      </header>
 
-          {/* Article Count */}
-          {!loading && totalResult > 0 && (
-            <p style={{ color: "#94a3b8", fontSize: "0.9rem", margin: 0 }}>
-              <i className="fa-solid fa-newspaper" style={{ marginRight: 6, color: "#6ee7b7" }} />
-              {totalResult.toLocaleString()} articles available
-            </p>
-          )}
+      {status === "loading" && (
+        <div className="grid" aria-busy="true" aria-label="Loading stories">
+          <CardSkeleton featured />
+          {Array.from({ length: 6 }, (_, i) => (
+            <CardSkeleton key={i} />
+          ))}
         </div>
+      )}
 
-        {/* Initial Loading */}
-        {loading && (
-          <div style={{ display: "flex", justifyContent: "center", padding: "60px 0" }}>
-            <Loading />
+      {status === "error" && (
+        <StateMessage
+          title="We couldn't load the news"
+          action={
+            <button type="button" className="btn btn--primary" onClick={retry}>
+              <Refresh width={16} height={16} /> Try again
+            </button>
+          }
+        >
+          {error}
+        </StateMessage>
+      )}
+
+      {status === "ready" && articles.length === 0 && (
+        <StateMessage title="Nothing here right now">
+          There are no headlines in this section at the moment. Check back a little later.
+        </StateMessage>
+      )}
+
+      {status === "ready" && articles.length > 0 && visible.length === 0 && (
+        <StateMessage
+          title={`No stories match “${query.trim()}”`}
+          action={
+            hasMore ? (
+              <button type="button" className="btn" onClick={loadMore} disabled={loadingMore}>
+                Load more stories
+              </button>
+            ) : null
+          }
+        >
+          Try a different keyword, or clear the filter to see everything loaded so far.
+        </StateMessage>
+      )}
+
+      {status === "ready" && visible.length > 0 && (
+        <>
+          <div className="grid">
+            <NewsCard article={lead} featured={!q} />
+            {rest.map((a) => (
+              <NewsCard key={a.url} article={a} />
+            ))}
+            {loadingMore &&
+              Array.from({ length: 3 }, (_, i) => <CardSkeleton key={`s${i}`} />)}
           </div>
-        )}
 
-        {/* Infinite Scroll Wrapper */}
-        {!loading && (
-          <InfiniteScroll
-            dataLength={articles.length}
-            next={fetchMoreData}
-            hasMore={articles.length !== totalResult}
-            loader={
-              loader ? (
-                <div style={{ display: "flex", justifyContent: "center", padding: "40px 0" }}>
-                  <Loading />
-                </div>
-              ) : (
-                ""
-              )
-            }
-            endMessage={
-              articles.length > 0 && (
-                <p
-                  style={{
-                    textAlign: "center",
-                    color: "#6ee7b7",
-                    padding: "40px 0",
-                    fontWeight: 600,
-                    fontSize: "1rem",
-                  }}
-                >
-                  <i className="fa-solid fa-check-circle" style={{ marginRight: 8 }} />
-                  You're all caught up! 🐵
-                </p>
-              )
-            }
-          >
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 24,
-                justifyContent: "center",
-                overflow: "visible",
-              }}
-            >
-              {articles.map((element, index) => {
-                return (
-                  <NewsItem
-                    key={index}
-                    title={element.title ? element.title.slice(0, 45) : "Untitled"}
-                    desc={element.description}
-                    imageUrl={element.urlToImage}
-                    keyUrl={element.url}
-                    author={element.author}
-                    date={element.publishedAt}
-                    source={element.source.name}
-                  />
-                );
-              })}
-            </div>
-          </InfiniteScroll>
-        )}
-
-        {/* Empty State */}
-        {!loading && articles.length === 0 && (
-          <div style={{ textAlign: "center", padding: "60px 20px" }}>
-            <div style={{ fontSize: "4rem", marginBottom: 16 }}>📭</div>
-            <h3 style={{ color: "#e2e8f0", fontWeight: 700, marginBottom: 8 }}>
-              No articles found
-            </h3>
-            <p style={{ color: "#94a3b8", fontSize: "0.95rem" }}>
-              Try a different category or check back later for fresh headlines.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+          {hasMore ? (
+            <div ref={sentinel} className="sentinel" aria-hidden="true" />
+          ) : (
+            <p className="end-note">You're all caught up. That's every headline for now.</p>
+          )}
+        </>
+      )}
+    </main>
   );
-};
-
-export default News;
+}
