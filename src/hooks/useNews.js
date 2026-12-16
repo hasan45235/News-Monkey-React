@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const API_KEY = process.env.REACT_APP_API_KEY;
 const PAGE_SIZE = 20;
 
 // Drop articles NewsAPI has removed or that have no usable title/link.
@@ -26,16 +25,15 @@ export default function useNews(category, { pageSize = PAGE_SIZE } = {}) {
 
   const fetchPage = useCallback(
     async (pageNumber, signal) => {
-      if (!API_KEY) {
-        throw new Error(
-          "No API key found. Add REACT_APP_API_KEY to a .env file and restart the dev server."
-        );
-      }
-      const url =
-        `https://newsapi.org/v2/top-headlines?country=us&category=${category}` +
-        `&pageSize=${pageSize}&page=${pageNumber}&apiKey=${API_KEY}`;
+      // Goes through our own /api/news function, which holds the key on the server.
+      const url = `/api/news?category=${category}&pageSize=${pageSize}&page=${pageNumber}`;
       const res = await fetch(url, { signal });
-      const data = await res.json();
+      let data;
+      try {
+        data = await res.json();
+      } catch (e) {
+        throw new Error("The news service isn't available right now. Please try again shortly.");
+      }
       if (data.status !== "ok") {
         const err = new Error(data.message || "The news service returned an error.");
         err.code = data.code;

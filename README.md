@@ -12,7 +12,7 @@ A clean, ad-free reader for top US headlines. Built with React and NewsAPI.
 1. Get a free key from [newsapi.org](https://newsapi.org).
 2. Copy `.env.example` to `.env` and put your key in it:
    ```
-   REACT_APP_API_KEY=your_newsapi_key_here
+   NEWS_API_KEY=your_newsapi_key_here
    ```
 3. Install and start:
    ```
@@ -25,8 +25,11 @@ A clean, ad-free reader for top US headlines. Built with React and NewsAPI.
 - `npm start` runs the dev server on http://localhost:3000
 - `npm run build` creates a production build in `build/`
 
-## Note on NewsAPI
+## How the API key is kept private
 
-NewsAPI's free Developer plan is meant for development: it generally only answers requests that come from
-`localhost`, and it caps how many results you can page through. For a public deployment you'll want a paid
-plan, a different news API, or a tiny server-side proxy that keeps your key private.
+The browser never talks to NewsAPI directly. It calls `/api/news` (see `api/news.js`), a small serverless
+function that adds the key on the server. This keeps the key out of the site's JavaScript and avoids NewsAPI's
+"corsNotAllowed" error, which blocks browser requests on the free Developer plan.
+
+- **Locally:** `npm start` serves `/api/news` through `src/setupProxy.js`, reading `NEWS_API_KEY` from `.env`.
+- **On Vercel:** add an environment variable named exactly `NEWS_API_KEY` (no `REACT_APP_` prefix) and redeploy.
